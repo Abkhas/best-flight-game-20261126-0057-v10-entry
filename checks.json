@@ -9,7 +9,7 @@
   },
   "01-cover.jpg-size": {
     "pass": true,
-    "detail": "164775 B"
+    "detail": "149342 B"
   },
   "02-cockpit.jpg-ready": {
     "pass": true,
@@ -17,7 +17,7 @@
   },
   "02-cockpit.jpg-size": {
     "pass": true,
-    "detail": "165841 B"
+    "detail": "161455 B"
   },
   "03-board.jpg-ready": {
     "pass": true,
@@ -25,7 +25,7 @@
   },
   "03-board.jpg-size": {
     "pass": true,
-    "detail": "112230 B"
+    "detail": "118189 B"
   },
   "04-title.jpg-ready": {
     "pass": true,
@@ -33,7 +33,7 @@
   },
   "04-title.jpg-size": {
     "pass": true,
-    "detail": "74003 B"
+    "detail": "66639 B"
   },
   "record-flown": {
     "pass": true,

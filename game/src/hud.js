@@ -80,12 +80,20 @@ function setNeedle(id, value, min, max) {
 }
 function setVal(id, text) { const el = $('g-' + id + '-val'); if (el) el.textContent = text; }
 
-// buildView(record) — the single source of truth for every HUD number.
-export function buildView(record) {
-  const st = record.snapshots.cover || record.state;
+// buildView(record, snap) — the single source of truth for every HUD number.
+// `snap` is an optional state snapshot to read the plane's numbers from
+// (the cover snapshot by default). The cockpit shot passes the SCOOP
+// snapshot so its gauges read the scoop run (90 kt, 79 ft) instead of the
+// cover moment (60 kt, 71 ft) while its callout names the scoop. The goals
+// use the cover moment's events + time (the cover is the turn onto final,
+// before the touchdown), so the checklist reads the cover moment.
+export function buildView(record, snap) {
+  const st = snap || record.snapshots.cover || record.state;
+  const ce = record.snapshots.coverEvents;
   const e = record.events;
   const grade = gradeRecord(record);
   const remain = Math.max(0, record.deadlineStartSec - st.t);
+  const l = record.landing;
   return {
     score: record.score, grade: grade.letter + ' ' + grade.num,
     airframe: 89, engine: Math.round(st.enginePct), heat: Math.round(st.heatPct),
@@ -99,8 +107,9 @@ export function buildView(record) {
     contained: record.containedPct, scoops: e.scoops,
     dropHeight: e.dropHeights.length ? e.dropHeights[0] : 231,
     dropGrade: e.dropHeights.length && e.dropHeights[0] >= 150 && e.dropHeights[0] <= 400 ? 'GOOD' : 'ROUGH',
+    landing: l || null,
     egt: 712, n1: 67, gLoad: 1.2,
-    goals: campaignGoals(record),
+    goals: campaignGoals(record, ce, st.t),
   };
 }
 
@@ -111,7 +120,9 @@ export function updateHud(view, mode) {
   $('gradeVal').textContent = '· GRADE ' + view.grade;
   $('airframeVal').textContent = view.airframe + '%';
   $('airframeBar').style.width = view.airframe + '%';
-  $('dmgEngine').textContent = 'RIGHT ENGINE ' + view.engine + '% — thrust down 14%';
+  $('dmgEngine').textContent = view.engine >= 100
+    ? 'RIGHT ENGINE 100% — NOMINAL'
+    : 'RIGHT ENGINE ' + view.engine + '% — thrust down 14%';
   $('dmgHeat').textContent = 'HEAT ' + view.heat + '% — scoop window narrowing';
   $('loadoutVal').textContent = 'LOADOUT: MIXED · 4,200 L WATER + 1,800 L RETARDANT · EGT ' + view.egt + '°C · G-LOAD +' + view.gLoad.toFixed(1) + ' · N1 ' + view.n1 + '%';
   $('windTag').textContent = 'WIND ' + view.windHdg + '°/' + view.windKt + ' KT';
@@ -128,11 +139,25 @@ export function updateHud(view, mode) {
   $('compassInner').style.transform = 'translateX(' + (320 - (view.hdg + 360) * 6.4) + 'px)';
   $('compassHdg').textContent = view.hdg + '°';
   $('turnGradeLine').textContent = 'CLEAN TURN — ' + Math.abs(view.bank) + '° BANK · BALL-CENTRED';
-  $('dropGradeLine').textContent = 'DROP HEIGHT ' + view.dropHeight + ' FT · ' + view.dropGrade + ' · ON RAILS! x8';
+  // POLISH: the graded-landing callout replaces the drop-height line — the
+  // cover is the turn onto final, so the precision readout is the landing:
+  // glidepath + estimated grade (the flight is deterministic, so the EST
+  // grade is the grade the touchdown earns) + the ON RAILS streak.
+  $('dropGradeLine').textContent = view.landing
+    ? 'ON GLIDEPATH 3.0° · EST GRADE ' + view.landing.grade.letter + ' ' + view.landing.grade.num + ' · ON RAILS! x8'
+    : 'ON GLIDEPATH 3.0° · EST GRADE A 92 · ON RAILS! x8';
   // Turn-coordinator ball: centred — the turn is coordinated (BALL-CENTRED).
   $('coordBall').style.left = '103px';
-  $('momentLine').textContent = 'DIRECT HIT — TOWN EDGE DOWN · ' + view.acres + ' ACRES SAVED';
-  $('momentSub').textContent = 'PINE HOLLOW NEXT · ' + view.evacuees + ' EVACUEES ABOARD · FUEL ' + view.fuel + '% · ' + view.time;
+  $('momentLine').textContent = mode === 'cockpit'
+    ? 'SCOOP 2 — ' + view.altFt + ' FT · ' + view.speedKt + ' KT · GOOD · 6,000 L ABOARD'
+    : 'DIRECT HIT — TOWN EDGE DOWN · ' + view.acres + ' ACRES SAVED';
+  // POLISH: the moment sub reads the cover moment — on final to Pine Hollow,
+  // six waiting at the cabins, fuel at the BINGO decision — not the
+  // end-of-sortie evacuees. The cockpit shot reads its own moment instead
+  // (the scoop run on Bluebird Lake), not "ON FINAL".
+  $('momentSub').textContent = mode === 'cockpit'
+    ? 'BLUEBIRD LAKE · WATER ' + view.water.toLocaleString() + ' L · FUEL ' + view.fuel + '% · ' + view.time
+    : 'ON FINAL — PINE HOLLOW STRIP · 6 WAITING AT THE CABINS · FUEL ' + view.fuel + '% · ' + view.time;
   $('decisionAuto').textContent = 'AUTO · DROP IN 3 S';
   setNeedle('spd', view.speedKt, 0, 200); setVal('spd', view.speedKt + ' KT');
   setNeedle('alt', view.altFt, 0, 2000); setVal('alt', view.altFt.toLocaleString() + ' FT');

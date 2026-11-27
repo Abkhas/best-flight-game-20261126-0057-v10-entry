@@ -4,7 +4,7 @@
 // 03-board: high wide view + the campaign board (logbook, medals, refit pick).
 // 04-title: title screen over the valley, systems tagline, save slots.
 import * as THREE from 'three';
-import { FIRES } from './world.js';
+import { STRIP, FIRES } from './world.js';
 import { boardStats, debriefLines, gradeRecord, CAMPAIGN } from './mission.js';
 import { fmtTime } from './flight.js';
 
@@ -18,9 +18,12 @@ export function shotCamera(shot, record, tankerPos) {
   const look = new THREE.Vector3();
   if (shot === '02-cockpit') {
     // In the cockpit on the scoop run: lake + buoys ahead through the windshield.
+    // POLISH: camera up and a touch forward, looking a little more level, so
+    // the world (lake + buoys + pines) reads and the dashboard sits low in
+    // frame instead of dominating the lower half.
     const hr = scoop.hdg * Math.PI / 180;
-    v.set(scoop.x - Math.sin(hr) * 2, scoop.alt + 1.2, scoop.z - Math.cos(hr) * 2);
-    look.set(scoop.x + Math.sin(hr) * 300, scoop.alt - 6, scoop.z + Math.cos(hr) * 300);
+    v.set(scoop.x - Math.sin(hr) * 2, scoop.alt + 2.2, scoop.z - Math.cos(hr) * 2);
+    look.set(scoop.x + Math.sin(hr) * 300, scoop.alt - 2, scoop.z + Math.cos(hr) * 300);
     return { pos: v, look, fov: 62 };
   }
   if (shot === '03-board') {
@@ -34,18 +37,27 @@ export function shotCamera(shot, record, tankerPos) {
     look.set(cover.x, cover.alt - 10, cover.z);
     return { pos: v, look, fov: 50 };
   }
-  // 01-cover: high side chase — the camera sits on the line from the Town
-  // Edge fire through the aircraft, looking down past the aircraft at the
-  // fire + town. The aircraft is centre-frame, seen from the rear-right
-  // quarter (fuselage broadside, wings at an angle, props visible), the fire
-  // is in frame behind it, never dead astern where it foreshortens to a tail.
-  const fire = FIRES[0];
+  // 01-cover: chase on the turn onto final — the camera sits on the line
+  // from the Pine Hollow strip through the aircraft, looking down the final
+  // approach at the strip + the ridge beyond. The aircraft is centre-frame,
+  // banking onto final (the turn the grade line names), the strip with its
+  // approach lights ahead, the Ridge Line fire smouldering beyond it to the
+  // right and the town to the left. POLISH: the graded landing is shown
+  // VISUALLY (strip + glidepath + plane on final), not as a dense panel.
+  // The look direction is blended 20% toward the Ridge Line fire (north of
+  // the strip) so its smoke + tall flames read in frame, not just the strip.
+  const strip = STRIP;
+  const sdx = strip.x - cover.x, sdz = strip.z - cover.z;
+  const sl = Math.hypot(sdx, sdz) || 1;
+  let sx = sdx / sl, sz = sdz / sl;
+  const fire = FIRES[1]; // Ridge Line, smouldering beyond the strip
   const fdx = fire.x - cover.x, fdz = fire.z - cover.z;
   const fl = Math.hypot(fdx, fdz) || 1;
-  const fx = fdx / fl, fz = fdz / fl;
-  const rx = -fz, rz = fx; // right of the fire line
-  v.set(cover.x - fx * 44 + rx * 30, cover.alt + 8, cover.z - fz * 44 + rz * 30);
-  look.set(cover.x + fx * 90, cover.alt - 30, cover.z + fz * 90);
+  sx = sx * 0.8 + (fdx / fl) * 0.2;
+  sz = sz * 0.8 + (fdz / fl) * 0.2;
+  const rx = -sz, rz = sx; // right of the final course (north on a westbound final)
+  v.set(cover.x - sx * 46 + rx * 26, cover.alt + 9, cover.z - sz * 46 + rz * 26);
+  look.set(cover.x + sx * 130, cover.alt - 26, cover.z + sz * 130);
   return { pos: v, look, fov: 55 };
 }
 

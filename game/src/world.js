@@ -177,6 +177,36 @@ export function buildWorld(scene) {
   sock.rotation.z = -Math.PI / 2 - 0.5;
   sock.position.set(STRIP.x + 44, groundHeight(STRIP.x + 40, STRIP.z + 16) + 11, STRIP.z + 16);
   strip.add(sock);
+  // POLISH: the strip must read from the air on final — threshold, edge and
+  // approach lights (emissive, so they glow in the golden-hour light). The
+  // final is westbound (heading 270), so the threshold is the EAST end and
+  // the approach lights run east from it along the extended centreline.
+  const lightGeo = new THREE.SphereGeometry(1.6, 8, 6);
+  const whiteLight = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 2.2 });
+  const greenLight = new THREE.MeshStandardMaterial({ color: 0x2aff66, emissive: 0x2aff66, emissiveIntensity: 2.2 });
+  const redLight = new THREE.MeshStandardMaterial({ color: 0xff2a1a, emissive: 0xff2a1a, emissiveIntensity: 2.2 });
+  const amberLight = new THREE.MeshStandardMaterial({ color: 0xffb300, emissive: 0xffb300, emissiveIntensity: 2.2 });
+  const addLight = (mat, x, z) => {
+    const m = new THREE.Mesh(lightGeo, mat);
+    m.position.set(x, groundHeight(x, z) + 1.2, z);
+    strip.add(m);
+  };
+  // Threshold (green, east end, x = STRIP.x + 160) + far-end bar (red, west end).
+  for (let dz = -9; dz <= 9; dz += 6) {
+    addLight(greenLight, STRIP.x + 160, STRIP.z + dz);
+    addLight(redLight, STRIP.x - 160, STRIP.z + dz);
+  }
+  // Edge lights, both sides, every 40 m.
+  for (let dx = -160; dx <= 160; dx += 40) {
+    addLight(whiteLight, STRIP.x + dx, STRIP.z - 11);
+    addLight(whiteLight, STRIP.x + dx, STRIP.z + 11);
+  }
+  // Approach lights: 5 white bars on the extended centreline east of the
+  // threshold (x = STRIP.x + 210 … +410), the visual glidepath.
+  for (let i = 0; i < 5; i++) {
+    const ax = STRIP.x + 210 + i * 50;
+    for (let dz = -4; dz <= 4; dz += 4) addLight(i === 4 ? amberLight : whiteLight, ax, STRIP.z + dz);
+  }
   scene.add(strip);
 
   // Pines on the slopes (two instanced meshes: trunks + canopies).
@@ -203,23 +233,28 @@ export function buildWorld(scene) {
   trunks.castShadow = true; canopies.castShadow = true;
   scene.add(trunks); scene.add(canopies);
 
-  // Fires: flame cones + smoke columns + glow + one point light each for the two big ones.
+  // Fires: TALL flame columns + smoke columns + glow + one point light each
+  // for the two big ones. POLISH: the flames must read as fire at cover
+  // distance (the old cones read as a charred patch + flame dots) — 9 cones
+  // per fire, 60–140 m tall, bases on the ground, brighter emissive.
   const smokeTex = makeGlowTexture('rgba(60,50,45,0.85)', 'rgba(60,50,45,0)');
   const glowTex = makeGlowTexture('rgba(255,150,40,0.9)', 'rgba(255,80,10,0)');
-  const flameMat = new THREE.MeshStandardMaterial({ color: 0xff7a1a, emissive: 0xff5500, emissiveIntensity: 2.2, transparent: true, opacity: 0.92 });
-  const flameMat2 = new THREE.MeshStandardMaterial({ color: 0xffc23e, emissive: 0xff8800, emissiveIntensity: 2.6, transparent: true, opacity: 0.9 });
+  const flameMat = new THREE.MeshStandardMaterial({ color: 0xff7a1a, emissive: 0xff5500, emissiveIntensity: 3.0, transparent: true, opacity: 0.95 });
+  const flameMat2 = new THREE.MeshStandardMaterial({ color: 0xffc23e, emissive: 0xff8800, emissiveIntensity: 3.4, transparent: true, opacity: 0.95 });
   for (const f of FIRES) {
     const g = new THREE.Group();
     const gy = groundHeight(f.x, f.z);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2, rr = f.r * 0.45 * (0.4 + ((i * 37) % 10) / 14);
-      const cone = new THREE.Mesh(new THREE.ConeGeometry((7 + (i % 3) * 3) * 1.5, (22 + (i % 4) * 9) * 1.5, 7), i % 2 ? flameMat : flameMat2);
-      cone.position.set(f.x + Math.cos(a) * rr, gy + 14, f.z + Math.sin(a) * rr);
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2, rr = f.r * 0.45 * (0.4 + ((i * 37) % 10) / 14);
+      const ch = (34 + (i % 4) * 14) * 1.8; // 61–137 m tall
+      const cw = (8 + (i % 3) * 4) * 1.4;   // 11–22 m wide
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(cw, ch, 7), i % 2 ? flameMat : flameMat2);
+      cone.position.set(f.x + Math.cos(a) * rr, gy + ch / 2, f.z + Math.sin(a) * rr);
       g.add(cone); world.flameMeshes.push(cone);
     }
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, opacity: 0.85, depthWrite: false }));
-    glow.scale.set(f.r * 2.6, f.r * 1.4, 1);
-    glow.position.set(f.x, gy + 14, f.z);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, opacity: 0.9, depthWrite: false }));
+    glow.scale.set(f.r * 3.2, f.r * 1.8, 1);
+    glow.position.set(f.x, gy + 18, f.z);
     g.add(glow);
     for (let i = 0; i < 5; i++) {
       const sm = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, opacity: 0.72, depthWrite: false }));
@@ -229,7 +264,7 @@ export function buildWorld(scene) {
       g.add(sm); world.smokeSprites.push(sm);
     }
     if (f.id !== 'hollow') {
-      const pl = new THREE.PointLight(0xff6a20, 900, 420, 1.6);
+      const pl = new THREE.PointLight(0xff6a20, 1400, 520, 1.6);
       pl.position.set(f.x, gy + 30, f.z);
       g.add(pl);
     }

@@ -32,23 +32,22 @@ const tanker = buildTanker();
 scene.add(tanker.group);
 
 // Cockpit rig: dashboard + canopy struts, shown only on the cockpit shot.
+// POLISH: the old rig put a giant dark diagonal strut across the frame and a
+// dark dashboard slab dominating the lower half. The struts are gone (clean
+// windshield) and the dash is smaller, lower and further forward, with
+// bigger, brighter lit gauge faces — it reads as instruments, not a black slab.
 const cockpitRig = new THREE.Group();
 {
   const dashMat = new THREE.MeshStandardMaterial({ color: 0x2e2418, roughness: 0.7, side: THREE.DoubleSide });
-  const dash = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.7, 0.35), dashMat);
-  dash.position.set(0, -1.0, 4.2); cockpitRig.add(dash);
-  const faceMat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xffc860, emissiveIntensity: 0.9, side: THREE.DoubleSide });
+  const dash = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.45, 0.3), dashMat);
+  dash.position.set(0, -1.25, 4.6); cockpitRig.add(dash);
+  const faceMat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xffc860, emissiveIntensity: 1.6, side: THREE.DoubleSide });
   for (let i = 0; i < 6; i++) {
-    const face = new THREE.Mesh(new THREE.CircleGeometry(0.16, 20), faceMat);
+    const face = new THREE.Mesh(new THREE.CircleGeometry(0.19, 20), faceMat);
     // On the panel's near side (toward the pilot), facing back at the camera.
-    face.position.set(-1.1 + i * 0.44, -0.95, 4.0);
+    face.position.set(-1.0 + i * 0.4, -1.2, 4.42);
     face.rotation.y = Math.PI;
     cockpitRig.add(face);
-  }
-  const strutMat = new THREE.MeshStandardMaterial({ color: 0x241a10, roughness: 0.8 });
-  for (const s of [-1, 1]) {
-    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.6, 0.08), strutMat);
-    strut.position.set(s * 1.7, 0.6, 3.4); strut.rotation.z = -s * 0.35; cockpitRig.add(strut);
   }
 }
 cockpitRig.visible = false;
@@ -75,7 +74,10 @@ function liveRecord() {
 // applyShot(shot) — freeze the record into the HUD + camera + overlays.
 function applyShot(shot) {
   mode = shot || 'title';
-  const view = buildView(record);
+  // The cockpit shot reads its plane numbers from the SCOOP snapshot (the
+  // scoop run), not the cover — otherwise its gauges show the cover's
+  // 60 kt / 71 ft while the callout names the scoop's 118 kt target.
+  const view = buildView(record, shot === '02-cockpit' ? (record.snapshots.scoop || record.state) : undefined);
   const overlay = $('overlay'), card = $('overlayCard');
   const extraHost = $('cockpitExtra');
   if (extraHost) extraHost.remove();

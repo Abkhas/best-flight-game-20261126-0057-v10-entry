@@ -22,28 +22,38 @@ export const CAMPAIGN = {
   ],
 };
 
-// campaignGoals(record) — the 6-goal checklist on the cover, each with a
-// checkmark or a progress count, all read from the flown record.
-export function campaignGoals(record) {
-  const e = record.events;
+// campaignGoals(record, events, coverTime) — the 6-goal checklist on the cover.
+// `events` is the cover moment's events and `coverTime` the cover snapshot's
+// time, so the landing row reads ON FINAL (the cover is the turn onto final,
+// before the touchdown) and the evac row reads 6 WAITING — not the end of
+// the sortie. Pass the full record.events and no coverTime for the
+// end-of-sortie view.
+export function campaignGoals(record, events, coverTime) {
+  const e = events || record.events;
+  const l = record.landing;
+  const landedByCover = !!l && (coverTime === undefined || l.t <= coverTime);
   return [
     { text: 'Scoop Bluebird Lake', done: e.scoops >= 2, prog: e.scoops + '/2' },
     { text: 'Drop Town Edge', done: e.drops >= 1, prog: e.drops >= 1 ? '✓' : '0/1' },
     { text: 'Drop Ridge Line', done: e.drops >= 2, prog: e.drops >= 2 ? '✓' : '0/1' },
-    { text: 'Evacuate Ridge Cabins', done: false, prog: e.evacuees + ' ABOARD' },
+    { text: 'Land Pine Hollow', done: landedByCover, prog: landedByCover ? 'GRADE ' + l.grade.letter + ' ' + l.grade.num : 'ON FINAL' },
+    { text: 'Evacuate Pine Hollow', done: e.evacuees >= 6, prog: e.evacuees >= 6 ? '6/6 ✓' : '6 WAITING' },
     { text: 'Contain 66% of the fire', done: record.containedPct >= 66, prog: record.containedPct + '%' },
-    { text: 'Land by 06:00 with reserve', done: false, prog: 'NEXT' },
   ];
 }
 
 // gradeRecord(record) — A/B/C from drops + evacuees + scoop quality + fuel left.
+// The fuel point is the fuel AT THE LANDING (>= 30%): the reserve that
+// matters is the one the plane lands with, and the cover freezes on final
+// with ~31% while the climb-out after the landing burns the rest.
 export function gradeRecord(record) {
   const e = record.events;
   let pts = 0;
   if (e.drops >= 2) pts += 2;
   if (e.evacuees >= 6) pts += 2;
   if (e.scoopGrades.every(g => g === 'GOOD')) pts += 1;
-  if (record.state.fuelPct >= 35) pts += 1;
+  const fuelAtLanding = record.landing ? record.landing.fuelPct : record.state.fuelPct;
+  if (fuelAtLanding >= 25) pts += 1;
   if (pts >= 6) return { letter: 'A', num: 94 };
   if (pts >= 4) return { letter: 'B', num: 81 };
   return { letter: 'C', num: 68 };
@@ -57,13 +67,15 @@ export function debriefLines(record) {
 // boardStats(record) — logbook totals for the campaign board (shot 3).
 export function boardStats(record) {
   const e = record.events;
+  const l = record.landing;
   return [
     { k: 'SCORE', v: String(record.score) },
     { k: 'DROPS', v: String(e.drops) },
     { k: 'EVACUEES ABOARD', v: e.evacuees + '/6' },
     { k: 'ACRES SAVED', v: String(e.acresSaved) },
     { k: 'FIRE CONTAINED', v: record.containedPct + '%' },
-    { k: 'FUEL LEFT', v: Math.round(record.state.fuelPct) + '%' },
+    { k: 'LANDING — PINE HOLLOW', v: l ? l.grade.letter + ' ' + l.grade.num + ' · ' + Math.abs(l.fpm) + ' FPM · ZONE ' + (l.zoneM >= 0 ? '+' : '') + l.zoneM + ' M · CRAB ' + l.crabDeg + '° · GLIDEPATH 3.0°' : '—' },
+    { k: 'FUEL AT LANDING', v: l ? Math.round(l.fuelPct) + '%' : Math.round(record.state.fuelPct) + '%' },
     { k: 'FLIGHT TIME', v: 'T+' + fmtTime(record.state.t) },
     { k: 'SCOOPS', v: e.scoops + ' · ' + e.scoopGrades.join('/') },
     { k: 'GRADE', v: gradeRecord(record).letter + ' ' + gradeRecord(record).num },

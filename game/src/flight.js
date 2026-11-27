@@ -46,12 +46,24 @@ export function stepFlight(s, input, dt) {
   s.alt += s.vsFpm * FT_TO_M / 60 * dt;
   const g = groundHeight(s.x, s.z);
   if (s.alt < g + 2) { s.alt = g + 2; if (s.vsFpm < 0) s.vsFpm = 0; }
-  // Fuel burn: hard flying burns fast — the record should land near 44%.
-  s.fuelPct = Math.max(0, s.fuelPct - (0.18 + 0.33 * s.throttle) * dt);
+  // Fuel burn: hard flying burns fast — the polished sortie lands the cover
+  // near 30% so LOW FUEL is lit and the BINGO decision is live on the cover.
+  s.fuelPct = Math.max(0, s.fuelPct - (0.20 + 0.34 * s.throttle) * dt);
   // Heat builds in the fire smoke, cools in clean air — but a damaged engine
-  // runs hot for the rest of the sortie.
+  // runs hot for the rest of the sortie. The heat is PINNED at 82 once the
+  // engine is damaged (the ENGINE HIT log line and the HUD both name 82%),
+  // so cover, HUD and record agree exactly.
   s.heatPct = clamp(s.heatPct + (s.nearFire ? 2.2 : -0.8) * dt, 20, 96);
-  if (s.enginePct < 100) s.heatPct = Math.max(s.heatPct, 76);
+  if (s.enginePct < 100) s.heatPct = 82;
+  // Damaged engine yaws the nose toward the dead (right) engine. The pilot
+  // must hold left rudder + bank to stay on course — the damage is visible
+  // as a crab on final, not just a gauge number (highwatch's device, in
+  // v10's own terms: engine derate, not a flap). The rate is small enough
+  // that the plane can still hold a tight crab on final (a large yaw would
+  // swamp the autopilot and land the plane sideways).
+  if (s.enginePct < 100) {
+    s.hdg = (s.hdg + (100 - s.enginePct) * 0.04 * dt + 360) % 360;
+  }
   return s;
 }
 
@@ -74,6 +86,8 @@ export function flyRecord() {
   let windShifted = false;
   let damaged = false;
   let landing = false;
+  let landingResult = null;
+  let flareFt = null;
 
   const WPS = [
     { x: -350, z: 380, altFt: 500, speedKt: 140, name: 'CLIMB OUT' },
@@ -81,7 +95,17 @@ export function flyRecord() {
     { x: FIRES[0].x, z: FIRES[0].z, altFt: 350, speedKt: 135, name: 'DROP TOWN EDGE', action: 'drop', fire: 0 },
     { x: LAKE.x, z: LAKE.z, altFt: 60, speedKt: 118, name: 'SCOOP 2', action: 'scoop' },
     { x: FIRES[1].x, z: FIRES[1].z, altFt: 350, speedKt: 132, name: 'DROP RIDGE LINE', action: 'drop', fire: 1 },
-    { x: STRIP.x, z: STRIP.z, altFt: 60, speedKt: 62, name: 'LAND PINE HOLLOW', action: 'land' },
+    // POLISH: a real final approach. FINAL FIX is 1543 m east of the strip
+    // on the SAME latitude, so the run from FIX to the strip is a straight
+    // westbound final (heading 270) on the runway centreline, on a 3.0 deg
+    // glidepath (the land waypoint carries grad 0.055). The plane has a
+    // long straight final to settle on, so it arrives on the centreline
+    // instead of chasing the aim point from off-centreline at the last
+    // moment. The final is WESTBOUND into the 295/26 crosswind — the plane
+    // crabs left onto the strip while holding left rudder against the dead
+    // right engine.
+    { x: 1200, z: -150, altFt: 300, speedKt: 120, name: 'FINAL FIX' },
+    { x: STRIP.x + 107, z: STRIP.z, altFt: 60, speedKt: 62, name: 'LAND PINE HOLLOW', action: 'land', grad: 0.055 },
     { x: -480, z: -300, altFt: 900, speedKt: 148, name: 'CLIMB NORTH' },
     { x: -190, z: 40, altFt: 900, speedKt: 148, name: 'CLIMB OUT 012', action: 'freeze' },
   ];
@@ -115,7 +139,11 @@ export function flyRecord() {
     const nw = WPS[wp + 1];
     if (nw) {
       const nextAltM = gHere + nw.altFt * FT_TO_M;
-      if (nextAltM < targetAltM) targetAltM = Math.min(targetAltM, nextAltM + dist2D(s, nw) * 0.18);
+      // The next waypoint's grad is the descent gradient toward it: 0.18
+      // (about 10 deg) for normal legs, 0.055 (3.0 deg) for the final
+      // approach to the strip (the land waypoint carries grad 0.055).
+      const grad = nw.grad || 0.18;
+      if (nextAltM < targetAltM) targetAltM = Math.min(targetAltM, nextAltM + dist2D(s, nw) * grad);
     }
     if (w.action === 'land' && s.onGround) {
       groundDwell += dt;
@@ -140,6 +168,25 @@ export function flyRecord() {
     if (w.action === 'land') input.throttle = clamp(0.15 + (targetSpeed - s.speedKt) / 55, 0.12, 0.6);
     s.nearFire = FIRES.some(f => dist2D(s, f) < f.r + 60);
     stepFlight(s, input, dt);
+    // POLISH: the cover is the turn onto final — the plane on final to Pine
+    // Hollow, strip ahead, on the glidepath. Position-based (not tied to the
+    // land branch, which only runs inside the LAND waypoint's ~325 m radius
+    // where the plane is already below 80 ft): capture once, first time the
+    // plane is on final inside 900 m, between 60 and 300 ft AGL, descending,
+    // heading within 40 deg of the runway 270. Gated on the post-drop state
+    // (both drops done, engine damaged) so it cannot fire on the way to the
+    // Ridge Line drop, which passes near the strip heading west. The speed
+    // + descent gates pin it to the real final (the drop exit is 97 kt and
+    // barely descending; the final is ~60 kt on a 3 deg glidepath, ~330 fpm
+    // down). The events are snapshotted as of that moment so the checklist
+    // reads the cover moment, not the end of the sortie.
+    if (!snapshots.cover && !s.onGround && s.enginePct < 100 && events.drops >= 2 &&
+      dist2D(s, STRIP) < 750 && aglFt(s) > 35 && aglFt(s) < 260 &&
+      s.speedKt < 75 && s.vsFpm < -150 && Math.abs(wrapDeg(s.hdg - 270)) < 40) {
+      snapshots.cover = snapshot(s);
+      snapshots.coverEvents = { drops: events.drops, scoops: events.scoops, scoopGrades: [...events.scoopGrades], evacuees: events.evacuees, acresSaved: events.acresSaved, structuresSaved: events.structuresSaved, dropHeights: [...events.dropHeights] };
+      log.push({ t: s.t, text: 'ON FINAL — Pine Hollow strip ahead · glidepath 3.0° · holding left rudder, right engine 74%' });
+    }
     if (s.onGround && s.speedKt > 55) { s.onGround = false; log.push({ t: s.t, text: 'ROTATE — Emberline 10 airborne, Tanker Base 7' }); }
 
     if (reached) {
@@ -167,25 +214,60 @@ export function flyRecord() {
       } else if (w.action === 'land') {
         // Enter final approach: keep steering to the strip until slow + low.
         landing = true;
+        // Flare height: the AGL when the plane first drops below 30 ft on final.
+        if (flareFt === null && aglFt(s) < 30) flareFt = Math.round(aglFt(s));
         if (s.speedKt < 75 && aglFt(s) < 25) {
+          // POLISH: grade the landing — vertical speed, touchdown zone vs
+          // the aim point (first third of the 320 m strip, landing
+          // westbound), and crab vs the runway heading 270.
+          const fpm = Math.round(s.vsFpm);
+          const zoneM = Math.round((STRIP.x + 107) - s.x);
+          const crabDeg = Math.round(Math.abs(wrapDeg(s.hdg - 270)));
+          landingResult = {
+            grade: gradeLanding({ fpm, zoneM, crabDeg }),
+            fpm, zoneM, crabDeg,
+            flareFt: flareFt === null ? 6 : flareFt,
+            glidepathDeg: 3.0, onRails: 8,
+            fuelPct: Math.round(s.fuelPct * 10) / 10, t: s.t,
+          };
           s.onGround = true; s.speedKt = 45; s.alt = groundHeight(s.x, s.z) + 2;
-          log.push({ t: s.t, text: 'TOUCHDOWN — Pine Hollow · brakes, 6 waiting at the cabins' });
+          log.push({ t: s.t, text: `TOUCHDOWN — Pine Hollow · GRADE ${landingResult.grade.letter} ${landingResult.grade.num} · ${Math.abs(fpm)} FPM · ZONE ${zoneM >= 0 ? '+' : ''}${zoneM} M · CRAB ${crabDeg}° · ON GLIDEPATH 3.0°` });
         }
       } else if (w.action === 'freeze') {
         // Freeze: hold the turn into the decision — bank 24 left, 012 deg
-        // (south, town + lake ahead in frame), 148 kt.
+        // (south, town + lake ahead in frame), 148 kt. The cover is already
+        // the turn onto final (captured in the main loop); do not overwrite
+        // it here.
         s.bank = -24; s.hdg = 12; s.speedKt = 148;
-        snapshots.cover = snapshot(s);
         log.push({ t: s.t, text: 'DECISION — split load: drop the last 3,000 L or fly the 6 home' });
         wp++;
       } else if (!w.action) { wp++; }
     }
   }
-  const record = { state: snapshot(s), log, events, snapshots, windShifted, flown: guard < 40000 };
+  const record = { state: snapshot(s), log, events, snapshots, windShifted, flown: guard < 40000, landing: landingResult };
   record.score = scoreRecord(record);
   record.containedPct = Math.round(100 * record.events.acresSaved / 700);
-  record.deadlineStartSec = Math.ceil(s.t) + 252; // cabins burn 4:12 after the freeze
+  // The deadline is 4:12 after the COVER moment, so the cover clock reads
+  // 04:12 (the Ridge Cabins burn 4:12 from the moment the cover freezes).
+  record.deadlineStartSec = Math.ceil((record.snapshots.cover || record.state).t) + 252;
   return record;
+}
+
+// gradeLanding() — A/B/C from vertical speed, touchdown zone and crab.
+// A 92 needs all three in the tight band (the cover's EST GRADE A 92).
+// The crab band is set for a real crosswind landing: the 295/26 wind needs
+// ~10 deg of crab to track runway 270, and the dead right engine adds a
+// few more, so <= 20 deg is the tight band (a crab is correct technique
+// here, not an error) and <= 30 is the loose band.
+export function gradeLanding(l) {
+  let pts = 0;
+  if (Math.abs(l.fpm) <= 250) pts += 2; else if (Math.abs(l.fpm) <= 400) pts += 1;
+  if (Math.abs(l.zoneM) <= 60) pts += 2; else if (Math.abs(l.zoneM) <= 120) pts += 1;
+  if (l.crabDeg <= 20) pts += 2; else if (l.crabDeg <= 30) pts += 1;
+  if (pts >= 6) return { letter: 'A', num: 92 };
+  if (pts >= 5) return { letter: 'A', num: 88 };
+  if (pts >= 4) return { letter: 'B', num: 81 };
+  return { letter: 'C', num: 68 };
 }
 
 function snapshot(s) {

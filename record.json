@@ -1,0 +1,158 @@
+{
+  "score": 2992,
+  "events": {
+    "drops": 2,
+    "scoops": 2,
+    "scoopGrades": [
+      "GOOD",
+      "GOOD"
+    ],
+    "evacuees": 6,
+    "acresSaved": 461,
+    "structuresSaved": 1,
+    "dropHeights": [
+      358,
+      293
+    ]
+  },
+  "containedPct": 66,
+  "state": {
+    "x": -311.9955489508281,
+    "z": 221.89744032767166,
+    "alt": 164.4778575146445,
+    "hdg": 12,
+    "speedKt": 148,
+    "bank": -24,
+    "pitch": 12,
+    "vsFpm": 2200,
+    "throttle": 0.4466854200542927,
+    "fuelPct": 17.111560156737866,
+    "waterL": 3000,
+    "t": 242.90000000002098,
+    "enginePct": 74,
+    "heatPct": 82,
+    "windHdg": 295,
+    "windKt": 26,
+    "aglFt": 510.9957171433913
+  },
+  "snapshots": {
+    "scoop": {
+      "x": 171.07749457715263,
+      "z": 374.58648228911466,
+      "alt": 31.74967051650217,
+      "hdg": 96.93998934929039,
+      "speedKt": 90.05625467252403,
+      "bank": 18.56011322714206,
+      "pitch": -1.5652953170692778,
+      "vsFpm": -286.97080812936764,
+      "throttle": 0.38847951248152257,
+      "fuelPct": 70.71024260262578,
+      "waterL": 6000,
+      "t": 81.89999999999749,
+      "enginePct": 100,
+      "heatPct": 42.63000000000019,
+      "windHdg": 295,
+      "windKt": 26,
+      "aglFt": 79.25455898277748
+    },
+    "cover": {
+      "x": 292.961218032102,
+      "z": -242.97727404601417,
+      "alt": 30.507672389098655,
+      "hdg": 283.66747088348893,
+      "speedKt": 59.64759447755105,
+      "bank": -3.558007021580162,
+      "pitch": -0.8698300513107209,
+      "vsFpm": -159.4688427402988,
+      "throttle": 0.19693954219023882,
+      "fuelPct": 31.892272041257453,
+      "waterL": 3000,
+      "t": 193.2500000000097,
+      "enginePct": 74,
+      "heatPct": 82,
+      "windHdg": 295,
+      "windKt": 26,
+      "aglFt": 70.58783197491758
+    },
+    "coverEvents": {
+      "drops": 2,
+      "scoops": 2,
+      "scoopGrades": [
+        "GOOD",
+        "GOOD"
+      ],
+      "evacuees": 0,
+      "acresSaved": 461,
+      "structuresSaved": 1,
+      "dropHeights": [
+        358,
+        293
+      ]
+    }
+  },
+  "log": [
+    {
+      "t": 6.149999999999986,
+      "text": "ROTATE — Emberline 10 airborne, Tanker Base 7"
+    },
+    {
+      "t": 24.30000000000021,
+      "text": "SCOOP 1 — 74 FT · 90 KT · GOOD · 6,000 L aboard"
+    },
+    {
+      "t": 66.69999999999835,
+      "text": "DIRECT HIT — TOWN EDGE DOWN · 230 ACRES SAVED"
+    },
+    {
+      "t": 66.69999999999835,
+      "text": "WIND SHIFT — 240°/18 KT → 295°/26 KT · re-plan the Ridge Line run"
+    },
+    {
+      "t": 81.89999999999749,
+      "text": "SCOOP 2 — 79 FT · 90 KT · GOOD · 6,000 L aboard"
+    },
+    {
+      "t": 112.34999999999576,
+      "text": "DIRECT HIT — RIDGE LINE DOWN · 231 ACRES SAVED"
+    },
+    {
+      "t": 112.34999999999576,
+      "text": "ENGINE HIT — right engine 74%, thrust down 14% · heat 82%"
+    },
+    {
+      "t": 193.2500000000097,
+      "text": "ON FINAL — Pine Hollow strip ahead · glidepath 3.0° · holding left rudder, right engine 74%"
+    },
+    {
+      "t": 212.6500000000141,
+      "text": "TOUCHDOWN — Pine Hollow · GRADE A 92 · 232 FPM · ZONE +2 M · CRAB 16° · ON GLIDEPATH 3.0°"
+    },
+    {
+      "t": 226.60000000001727,
+      "text": "EVAC — 6 aboard at Pine Hollow · Ridge Cabins clear"
+    },
+    {
+      "t": 228.60000000001773,
+      "text": "ROLLING — 6 aboard, climbing out on 012°"
+    },
+    {
+      "t": 242.90000000002098,
+      "text": "DECISION — split load: drop the last 3,000 L or fly the 6 home"
+    }
+  ],
+  "landing": {
+    "grade": {
+      "letter": "A",
+      "num": 92
+    },
+    "fpm": -232,
+    "zoneM": 2,
+    "crabDeg": 16,
+    "flareFt": 30,
+    "glidepathDeg": 3,
+    "onRails": 8,
+    "fuelPct": 26.8,
+    "t": 212.6500000000141
+  },
+  "deadlineStartSec": 446
+}
